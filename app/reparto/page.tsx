@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   buildFullRouteUrl,
   buildSingleStopUrl,
 } from "@/lib/maps-links";
-import { clearJourney, getJourney, getOrigin, setJourney } from "@/lib/storage";
+import {
+  clearJourney,
+  getJourney,
+  getOrigin,
+  setJourney,
+  setOrigin,
+} from "@/lib/storage";
+import { buildShareUrl, decodeShareData } from "@/lib/share-link";
 import type { Journey, OriginPoint } from "@/lib/types";
 
 function formatDistance(meters: number): string {
@@ -21,16 +28,34 @@ function formatDuration(seconds: number): string {
   return `${hours} h ${rest} min`;
 }
 
-export default function DeliveryModePage() {
+function DeliveryModeContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [journey, setJourneyState] = useState<Journey | null>(null);
   const [origin, setOriginState] = useState<OriginPoint | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
 
   useEffect(() => {
     // localStorage is only available client-side, so hydration has to happen
     // in an effect (after the SSR-safe null initial render).
     /* eslint-disable react-hooks/set-state-in-effect */
+    const sharedData = searchParams.get("data");
+    if (sharedData) {
+      const decoded = decodeShareData(sharedData);
+      if (!decoded) {
+        router.replace("/");
+        return;
+      }
+      setOrigin(decoded.origin);
+      setJourney(decoded.journey);
+      setOriginState(decoded.origin);
+      setJourneyState(decoded.journey);
+      setLoaded(true);
+      router.replace("/reparto");
+      return;
+    }
+
     const savedJourney = getJourney();
     const savedOrigin = getOrigin();
     setOriginState(savedOrigin);
@@ -41,7 +66,7 @@ export default function DeliveryModePage() {
     setJourneyState(savedJourney);
     setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [router]);
+  }, [router, searchParams]);
 
   function toggleDelivered(id: string) {
     setJourneyState((prev) => {
@@ -60,6 +85,26 @@ export default function DeliveryModePage() {
   function handleClearJourney() {
     clearJourney();
     router.push("/");
+  }
+
+  async function handleShare() {
+    if (!origin || !journey) return;
+    const url = buildShareUrl(origin, journey);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Ruta de reparto", url });
+      } catch {
+        // el usuario cancelo el share sheet, no hacemos nada
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareStatus("Link copiado al portapapeles");
+    } catch {
+      setShareStatus(url);
+    }
+    setTimeout(() => setShareStatus(null), 4000);
   }
 
   if (!loaded || !journey || !origin) {
@@ -84,14 +129,28 @@ export default function DeliveryModePage() {
           )}`}
       </p>
 
-      <a
-        href={buildFullRouteUrl(origin, journey.stops, journey.returnToOrigin)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-4 block w-full rounded-xl bg-blue-600 px-4 py-4 text-center text-base font-bold text-white shadow-sm"
-      >
-        Abrir ruta completa en Google Maps
-      </a>
+      <div className="mt-4 flex gap-2">
+        <a
+          href={buildFullRouteUrl(origin, journey.stops, journey.returnToOrigin)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 rounded-xl bg-blue-600 px-4 py-4 text-center text-base font-bold text-white shadow-sm"
+        >
+          Abrir en Google Maps
+        </a>
+        <button
+          type="button"
+          onClick={handleShare}
+          className="shrink-0 rounded-xl border border-blue-600 px-4 py-4 text-sm font-semibold text-blue-600"
+        >
+          Compartir
+        </button>
+      </div>
+      {shareStatus && (
+        <p className="mt-2 break-all rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
+          {shareStatus}
+        </p>
+      )}
 
       <section className="mt-4 space-y-3">
         {journey.stops.map((stop, index) => (
@@ -174,5 +233,19 @@ export default function DeliveryModePage() {
         </button>
       </div>
     </main>
+  );
+}
+
+export default function DeliveryModePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto w-full max-w-md flex-1 px-4 py-6">
+          <p className="text-sm text-slate-500">Cargando jornada...</p>
+        </main>
+      }
+    >
+      <DeliveryModeContent />
+    </Suspense>
   );
 }
