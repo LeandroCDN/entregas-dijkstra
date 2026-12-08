@@ -1,3 +1,7 @@
+import {
+  compressToEncodedURIComponent,
+  decompressFromEncodedURIComponent,
+} from "lz-string";
 import type { Journey, OriginPoint } from "./types";
 
 interface SharePayload {
@@ -17,24 +21,6 @@ interface SharePayload {
   tt?: number;
 }
 
-function toBase64Url(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  let binary = "";
-  bytes.forEach((b) => (binary += String.fromCharCode(b)));
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function fromBase64Url(input: string): string {
-  const b64 = input.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-  const binary = atob(padded);
-  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
 export function encodeShareData(origin: OriginPoint, journey: Journey): string {
   const payload: SharePayload = {
     o: { a: origin.address, la: origin.lat, lo: origin.lng },
@@ -52,14 +38,16 @@ export function encodeShareData(origin: OriginPoint, journey: Journey): string {
     td: journey.totalDistanceMeters,
     tt: journey.totalDurationSeconds,
   };
-  return toBase64Url(JSON.stringify(payload));
+  return compressToEncodedURIComponent(JSON.stringify(payload));
 }
 
 export function decodeShareData(
   data: string
 ): { origin: OriginPoint; journey: Journey } | null {
   try {
-    const payload = JSON.parse(fromBase64Url(data)) as SharePayload;
+    const json = decompressFromEncodedURIComponent(data);
+    if (!json) return null;
+    const payload = JSON.parse(json) as SharePayload;
     const origin: OriginPoint = {
       address: payload.o.a,
       lat: payload.o.la,
