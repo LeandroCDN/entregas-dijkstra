@@ -1,3 +1,4 @@
+import { DEFAULT_REGION_CODE } from "./config";
 import type { Journey, OriginPoint } from "./types";
 
 const ORIGIN_KEY = "entregas:origin";
@@ -29,7 +30,7 @@ export function setOrigin(origin: OriginPoint): void {
 }
 
 export function getRegionCode(): string {
-  return readJson<string>(REGION_KEY) ?? "AR";
+  return readJson<string>(REGION_KEY) ?? DEFAULT_REGION_CODE;
 }
 
 export function setRegionCode(regionCode: string): void {

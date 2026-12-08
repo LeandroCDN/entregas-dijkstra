@@ -14,6 +14,8 @@ export interface Stop {
   notes: string;
   priority: boolean;
   delivered: boolean;
+  collectPayment: boolean;
+  chargeAmount: number | null;
 }
 
 export interface Journey {

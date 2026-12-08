@@ -16,6 +16,8 @@ interface SharePayload {
     n: string;
     p: boolean;
     d: boolean;
+    c: boolean;
+    m: number | null;
   }[];
   td?: number;
   tt?: number;
@@ -34,6 +36,8 @@ export function encodeShareData(origin: OriginPoint, journey: Journey): string {
       n: s.notes,
       p: s.priority,
       d: s.delivered,
+      c: s.collectPayment,
+      m: s.chargeAmount,
     })),
     td: journey.totalDistanceMeters,
     tt: journey.totalDurationSeconds,
@@ -67,6 +71,8 @@ export function decodeShareData(
         notes: s.n,
         priority: s.p,
         delivered: s.d,
+        collectPayment: s.c,
+        chargeAmount: s.m,
       })),
     };
     return { origin, journey };

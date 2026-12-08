@@ -14,6 +14,7 @@ import {
   setOrigin,
   setRegionCode,
 } from "@/lib/storage";
+import { DEFAULT_CITY_CENTER, DEFAULT_REGION_CODE } from "@/lib/config";
 import type { OptimizeRouteResponseBody, OriginPoint, Stop, VehicleType } from "@/lib/types";
 
 const MAX_STOPS = 8;
@@ -27,12 +28,14 @@ export default function SetupPage() {
   const [originDraft, setOriginDraft] = useState("");
   const [originPendingPlace, setOriginPendingPlace] =
     useState<SelectedPlace | null>(null);
-  const [regionCode, setRegionCodeState] = useState("AR");
+  const [regionCode, setRegionCodeState] = useState(DEFAULT_REGION_CODE);
 
   const [stops, setStops] = useState<Stop[]>([]);
   const [newStopAddress, setNewStopAddress] = useState("");
   const [newStopPlace, setNewStopPlace] = useState<SelectedPlace | null>(null);
   const [newStopNotes, setNewStopNotes] = useState("");
+  const [newStopCollectPayment, setNewStopCollectPayment] = useState(false);
+  const [newStopChargeAmount, setNewStopChargeAmount] = useState("");
 
   const [vehicle, setVehicle] = useState<VehicleType>("motorcycle");
   const [returnToOrigin, setReturnToOrigin] = useState(true);
@@ -81,6 +84,7 @@ export default function SetupPage() {
 
   function handleAddStop() {
     if (!newStopPlace) return;
+    const parsedAmount = parseFloat(newStopChargeAmount);
     const stop: Stop = {
       id: crypto.randomUUID(),
       address: newStopPlace.address,
@@ -89,11 +93,16 @@ export default function SetupPage() {
       notes: newStopNotes.trim(),
       priority: false,
       delivered: false,
+      collectPayment: newStopCollectPayment,
+      chargeAmount:
+        newStopCollectPayment && !Number.isNaN(parsedAmount) ? parsedAmount : null,
     };
     setStops((prev) => [...prev, stop]);
     setNewStopAddress("");
     setNewStopPlace(null);
     setNewStopNotes("");
+    setNewStopCollectPayment(false);
+    setNewStopChargeAmount("");
   }
 
   function handleDeleteStop(id: string) {
@@ -110,6 +119,22 @@ export default function SetupPage() {
 
   function handleNotesChange(id: string, notes: string) {
     setStops((prev) => prev.map((s) => (s.id === id ? { ...s, notes } : s)));
+  }
+
+  function handleCollectPaymentChange(id: string, collectPayment: boolean) {
+    setStops((prev) =>
+      prev.map((s) =>
+        s.id === id
+          ? { ...s, collectPayment, chargeAmount: collectPayment ? s.chargeAmount : null }
+          : s
+      )
+    );
+  }
+
+  function handleChargeAmountChange(id: string, amount: number | null) {
+    setStops((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, chargeAmount: amount } : s))
+    );
   }
 
   async function handleCalculate() {
@@ -189,6 +214,7 @@ export default function SetupPage() {
                 setOriginDraft(place.address);
                 setOriginPendingPlace(place);
               }}
+              biasCenter={DEFAULT_CITY_CENTER}
               regionCode={regionCode}
             />
             <div>
@@ -230,7 +256,7 @@ export default function SetupPage() {
               setNewStopAddress(place.address);
               setNewStopPlace(place);
             }}
-            biasCenter={origin}
+            biasCenter={origin ?? DEFAULT_CITY_CENTER}
             regionCode={regionCode}
           />
           <div>
@@ -241,10 +267,35 @@ export default function SetupPage() {
               type="text"
               value={newStopNotes}
               onChange={(e) => setNewStopNotes(e.target.value)}
-              placeholder="Producto, monto a cobrar, timbre..."
+              placeholder="Producto, timbre, piso..."
               className="w-full rounded-lg border border-slate-300 px-3 py-3 text-base focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
             />
           </div>
+          <label className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-slate-700">Cobrar</span>
+            <input
+              type="checkbox"
+              checked={newStopCollectPayment}
+              onChange={(e) => setNewStopCollectPayment(e.target.checked)}
+              className="h-6 w-6 accent-green-600"
+            />
+          </label>
+          {newStopCollectPayment && (
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">
+                Monto a cobrar
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                value={newStopChargeAmount}
+                onChange={(e) => setNewStopChargeAmount(e.target.value)}
+                placeholder="0"
+                className="w-full rounded-lg border border-slate-300 px-3 py-3 text-base focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-200"
+              />
+            </div>
+          )}
           <button
             type="button"
             disabled={!newStopPlace || stops.length >= MAX_STOPS}
@@ -268,6 +319,8 @@ export default function SetupPage() {
               onDelete={handleDeleteStop}
               onTogglePriority={handleTogglePriority}
               onNotesChange={handleNotesChange}
+              onCollectPaymentChange={handleCollectPaymentChange}
+              onChargeAmountChange={handleChargeAmountChange}
             />
           ))}
         </section>

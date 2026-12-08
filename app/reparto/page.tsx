@@ -180,6 +180,12 @@ function DeliveryModeContent() {
                       Prioridad
                     </span>
                   )}
+                  {stop.collectPayment && (
+                    <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-700">
+                      Cobrar
+                      {stop.chargeAmount !== null && ` $${stop.chargeAmount}`}
+                    </span>
+                  )}
                 </p>
                 {stop.notes && (
                   <p
